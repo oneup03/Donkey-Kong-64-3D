@@ -1,5 +1,11 @@
 # Changelog
 
+## December 9, 2026
+
+### Fixed
+
+- The game freezing for several seconds when it saves, such as on jumping into a barrel or collecting a Golden Banana, while the SD card was slow to write.
+
 ## November 25, 2026
 
 ### New
