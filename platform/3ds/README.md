@@ -24,10 +24,14 @@ Download the latest build from the
 
 ![QR code for FBI: the latest CIA](https://github.com/oneup03/Donkey-Kong-64-3D/releases/download/rolling/DK64Recompiled3D-3ds-QR.png)
 
-Both need your own ROM: the US version of the N64 release of Donkey Kong 64,
-in .z64 format, at `sdmc:/3ds/DK64/DK64.z64`. The game checks the ROM's hash
-at start and deletes a file that does not match, so copy it rather than move
-it.
+Both need your own ROM: the US version of the N64 release of Donkey Kong 64
+(32 MB), at `sdmc:/3ds/DK64/DK64.z64`. Extract it first if it came in a zip.
+A .v64 or .n64 file works too: the game converts it to .z64 the first time.
+If there is no `DK64.z64`, the game looks for the ROM under any name in
+`sdmc:/3ds/DK64/`, the folders inside it, `sdmc:/3ds/` and the SD card's
+root, and moves it into place. When the ROM is missing or isn't the right
+one, the touch screen says why (another version, an archive, a damaged
+copy) and lists what else is in the folder.
 
 Sound needs nothing more: the game brings its own DSP firmware, OpenDSP
 (BSD 2-Clause, Copyright (c) 2026 Cellenseres; its licence is
