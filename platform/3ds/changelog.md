@@ -4,6 +4,7 @@
 
 ### New
 
+- Now available on Universal Updater.
 - 2D at 800 px on the 3D page: with the 3D slider down, the top screen shows the game at 800x240, twice the detail across. Raising the slider switches back to 3D. Screenshots taken in it are 800x480. Not on the original 2DS, whose screen can't.
 - 3D depth goes up to 300%.
 - The ROM is easier to set up. A .v64 or .n64 dump is converted to .z64 the first time. If `sdmc:/3ds/DK64/DK64.z64` is missing, the game looks for the ROM under any name in `3ds/DK64/`, the folders inside it, `3ds/` and the SD card's root, and moves it there. If it still can't start, the touch screen says why: no file, a zip to extract, another game or version, or a damaged copy.
