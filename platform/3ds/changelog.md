@@ -12,6 +12,8 @@
 
 - The game freezing for several seconds when it saves, such as on jumping into a barrel or collecting a Golden Banana, while the SD card was slow to write.
 - A screen brightness set on the Game page staying on after quitting. The screens go back to the system's brightness at exit.
+- Donkey Kong and Jetpac, the arcade games, running at half speed since the November 25 release.
+- Hideout Helm's Banana Medals for Diddy and Chunky showing under each other's name on the pause screen, as they did on the N64. Saves from before are shown right too.
 
 ## November 25, 2026
 

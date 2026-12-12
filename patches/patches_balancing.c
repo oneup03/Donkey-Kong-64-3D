@@ -623,3 +623,22 @@ RECOMP_PATCH void func_bonus_80029364(void) {
     addActorToTextOverlayRenderArray(func_bonus_80029B9C, gCurrentActorPointer, 3U);
     renderActor(gCurrentActorPointer, 0U);
 }
+
+// @recomp: Hideout Helm's Banana Medals for Diddy and Chunky. The medal
+// flags go five a level in Kong order (DK, Diddy, Lanky, Tiny, Chunky), and
+// every reader asks for a Kong's flag here; but Helm's medal rooms set
+// Diddy's and Chunky's flags the other way round (the object table in
+// code_135D30.c), so Chunky's medal showed as Diddy's on the pause screen.
+// Helm's two are swapped here, which shows existing saves right too.
+RECOMP_PATCH s32 func_global_asm_807319D8(s32 arg0, s32 arg1, s32 arg2) {
+    s32 flagIndex = -1;
+    if (arg1 < 8) {
+        if (arg2 < 5) {
+            if ((arg0 == PERMFLAG_ITEM_MEDAL_JAPES_DK) && (arg1 == 7) && ((arg2 == 1) || (arg2 == 4))) {
+                arg2 = 5 - arg2;
+            }
+            flagIndex = (arg1 * 5) + arg0 + arg2;
+        }
+    }
+    return flagIndex;
+}

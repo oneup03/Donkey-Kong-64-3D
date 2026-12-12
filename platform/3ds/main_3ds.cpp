@@ -216,6 +216,10 @@ int main(int argc, char** argv) {
     recomp3ds::GameDesc desc{};
     desc.game_id = u8"DK64";
     desc.sd_dir = "DK64";
+    // The scheduler freezes the RDP at each swap, and the recompilation paces
+    // the frames at the swap itself (patches/timing_fixes.c): held
+    // completions took the arcade games, a frame a VI, to half speed.
+    desc.rdp_freeze_hold = false;
     desc.rom_code = "NDOE";
     desc.rom_hint = "Needs Donkey Kong 64 for the N64, USA version, 32 MB: a .z64, .v64 or .n64 file, extracted from any zip.";
     desc.entry = recomp::GameEntry{
