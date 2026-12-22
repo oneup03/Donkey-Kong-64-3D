@@ -48,6 +48,11 @@ RECOMP_PATCH void func_dk64_boot_80000450(s32 devAddr, s32 arg1, void* dramAddr)
 }
 
 
+#ifdef DK64_3DS
+s32 dk64_3ds_list_in_flight(void);
+s32 dk64_3ds_steady_step(void);
+#endif
+
 RECOMP_PATCH void func_global_asm_80611730(void) {
     s32 corrupted = 0;
     s32 count;
@@ -59,6 +64,12 @@ RECOMP_PATCH void func_global_asm_80611730(void) {
     //    corrupted = 1;
     //}
 
+#ifdef DK64_3DS
+    // The list being drawn may point at these (steady_logic_3ds.c).
+    if (dk64_3ds_list_in_flight()) {
+        return;
+    }
+#endif
     count = D_global_asm_807F5A58;
     if (count <= 0) {
         return;
@@ -116,6 +127,13 @@ RECOMP_PATCH void func_global_asm_80600674(void) {
     if (D_global_asm_80744478 <= 1) {
         D_global_asm_80744478 = 2;
     }
+
+#ifdef DK64_3DS
+    // @recomp 3DS: steps of 2 retraces, however long the drawing takes.
+    if (dk64_3ds_steady_step()) {
+        return;
+    }
+#endif
 
     if ((gameIsInDKTVMode()) && (current_map == MAP_JAPES)) {
         // @recomp: DK's DKTV
@@ -621,6 +639,10 @@ typedef struct Struct80655DD0_arg1 {
     void *unk8;
 } Struct80655DD0_arg1;
 
+#ifdef DK64_3DS
+Gfx *dk64_3ds_cutoff_fade(Gfx *dl);
+#endif
+
 Gfx *determineChunkFix(Gfx *dl, Chunk *ch) {
     if (cc_number_of_players == 1) {
         // Needed for screen squishes (lol)
@@ -654,6 +676,10 @@ RECOMP_PATCH Gfx *func_global_asm_80655DD0(Gfx * dl, Struct80655DD0_arg1 * arg1,
     var_s6 = 0;
     sp60 = D_global_asm_807F5FEC && character_change_array[cc_player_index].fov_y == 45.0;
     gDPPipeSync(dl++);
+#ifdef DK64_3DS
+    // @recomp 3DS: the Level cut-off's fade (level_cutoff_3ds.c).
+    dl = dk64_3ds_cutoff_fade(dl);
+#endif
     if (arg5 & 0x10) {
         gSPMatrix(dl++, osVirtualToPhysical(D_global_asm_807F7074), G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
         gSPSegment(dl++, 0x06, osVirtualToPhysical(D_global_asm_807F5DE8));
@@ -1001,6 +1027,7 @@ RECOMP_PATCH s32 func_global_asm_806522CC(s16 arg0, s16 arg1, s16 arg2) {
 
 #ifdef DK64_3DS
 DECLARE_FUNC(s32, recomp_get_chunk_cull);
+s32 dk64_3ds_box_past_cutoff(s16 x0, s16 y0, s16 z0, s16 x1, s16 y1, s16 z1);
 
 // A map chunk against the camera's frustum, widened to the 3DS screen.
 // func_global_asm_8062AD28's planes (Struct8062DBDC: a, b, c, d at
@@ -1114,6 +1141,10 @@ RECOMP_PATCH s32 func_global_asm_8062DBDC(s16 arg0, s16 arg1, s16 arg2, s16 arg3
     // console skips them: they were 5 % of an Old 3DS's game core for
     // nothing. In their place, the same planes widened to the 3DS screen
     // (dk64_3ds_chunk_outside): a chunk wholly outside them is not drawn.
+    // Nor one wholly past the Level cut-off (level_cutoff_3ds.c).
+    if (dk64_3ds_box_past_cutoff(arg0, arg1, arg2, arg3, arg4, arg5)) {
+        return FALSE;
+    }
     if (recomp_get_chunk_cull() && dk64_3ds_chunk_outside(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg10)) {
         return FALSE;
     }

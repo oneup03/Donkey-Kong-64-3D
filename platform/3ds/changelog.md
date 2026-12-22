@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Game logic on the Game page. Steady 30 keeps the game at its own 30 steps a second when drawing is slower, by skipping the drawing of some frames. It is meant to keep jumps, such as leaps between vines, at their proper length on an Old 3DS, which starts with it on.
+- Level cut-off on the Game page: scenery, characters and objects past the distance you pick aren't drawn, fading out first, for more speed in open areas and big rooms. It's at 1000 by default on an Old 3DS or 2DS, and Off on a New 3DS.
+
+### Fixed
+
+- The boss key never appearing after beating Dogadon in Angry Aztec when the game ran below 30 fps.
+- Items dropped by enemies, such as melons, sometimes being invisible with Particles at Half or Quarter.
+
 ## December 12, 2026
 
 ### New

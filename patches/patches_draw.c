@@ -198,6 +198,9 @@ void func_global_asm_8065C334(f32 arg0, f32 arg1, f32 arg2, s16 arg3, u8 *arg4, 
 Gfx *func_global_asm_8065D008(Gfx *dl, s16 arg1, u8 arg2);
 extern u8 cc_number_of_players;
 extern u8  D_global_asm_807444FC;
+#ifdef DK64_3DS
+s32 dk64_3ds_object_past_cutoff(f32 x, f32 y, f32 z);
+#endif
 RECOMP_PATCH Gfx* func_global_asm_80630DCC(s32 arg0, Actor* arg1, Gfx* dl, s32 arg3) {
     f32 temp_f0_2;
     f32 temp_f0_3;
@@ -324,6 +327,14 @@ block_47:
         }
     }
     temp_f0_3 = arg1->shadow_opacity * spB8;
+#ifdef DK64_3DS
+    // @recomp 3DS: past the Level cut-off (level_cutoff_3ds.c), all but the
+    // drawing done; not for what has no distance limit of its own.
+    if (((arg1->object_properties_bitfield & 0x400) == 0) && arg1->unk58 != ACTOR_CASTLE_BRIDGE && arg1->unk58 != ACTOR_LARGE_BRIDGE &&
+        arg1->unk58 != ACTOR_UNKNOWN_174 && dk64_3ds_object_past_cutoff(arg1->x_position, arg1->y_position, arg1->z_position)) {
+        temp_f0_3 = 0.0f;
+    }
+#endif
     if (temp_f0_3 != 0.0f) {
         dl = func_global_asm_8065D008(dl, temp_f0_3, 1U);
         dl = func_global_asm_80614B34(dl, arg1);

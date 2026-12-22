@@ -161,6 +161,18 @@ extern "C" void recomp_get_particle_divisor(uint8_t* rdram, recomp_context* ctx)
     _return<s32>(ctx, 1);
 }
 
+// The logic kept at 30 steps a second under a slower drawing rate is the
+// 3DS build's (patches/steady_logic_3ds.c).
+extern "C" void recomp_get_steady_logic(uint8_t* rdram, recomp_context* ctx) {
+    _return<s32>(ctx, 0);
+}
+
+// The 3DS build's Level cut-off row (patches/level_cutoff_3ds.c); the desktop
+// draws the whole level.
+extern "C" void recomp_get_level_cutoff(uint8_t* rdram, recomp_context* ctx) {
+    _return<s32>(ctx, 0);
+}
+
 // The game's chunk cull against the frustum widened to the screen is the
 // 3DS build's (patches_main.c, DK64_3DS); here every chunk in front of the
 // camera is drawn.

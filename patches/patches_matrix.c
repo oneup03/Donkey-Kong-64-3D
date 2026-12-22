@@ -253,6 +253,9 @@ typedef struct Struct80636FFC {
 
 extern f32 recomp_filter_draw(f32 value, f32 ratio);
 extern f32 propDrawFilter(s32 prop_type);
+#ifdef DK64_3DS
+s32 dk64_3ds_object_past_cutoff(f32 x, f32 y, f32 z);
+#endif
 
 // @recomp: Model 2 Matrix stuff
 RECOMP_PATCH Gfx* func_global_asm_80636FFC(Struct80636FFC* arg0, Gfx* dl, s32 arg2, s32 arg3, s32 arg4, u8 arg5, s16 arg6) {
@@ -383,6 +386,12 @@ RECOMP_PATCH Gfx* func_global_asm_80636FFC(Struct80636FFC* arg0, Gfx* dl, s32 ar
     } else {
         sp92 = 0xFF;
     }
+#ifdef DK64_3DS
+    // @recomp 3DS: past the Level cut-off (level_cutoff_3ds.c), all but the drawing done.
+    if (arg5 && dk64_3ds_object_past_cutoff(arg0->unk0, arg0->unk4, arg0->unk8)) {
+        sp92 = 0;
+    }
+#endif
     if (sp92 != 0) {
         if (arg0->unkB6 != -1) {
             if (D_global_asm_807F6000[temp_v0_3].unk8C != 0) {
@@ -430,6 +439,11 @@ RECOMP_PATCH Gfx* func_global_asm_80636FFC(Struct80636FFC* arg0, Gfx* dl, s32 ar
     return dl;
 }
 
+#ifdef DK64_3DS
+s32 dk64_3ds_particle_thinned(void *def);
+void dk64_3ds_particle_mark(Struct80717D84 *sprite, s32 thinned);
+#endif
+
 // @recomp: Sprite Matrix tagging init
 u16 current_sprite_id = 0;
 Struct80717D84 *func_global_asm_80714D08(void *sprite, f32 scale, f32 x, f32 y, f32 z, Actor *actor, s32 arg6, s32 boneIndex, u8 arg8);
@@ -446,6 +460,9 @@ RECOMP_PATCH Struct80717D84 *func_global_asm_80714B84(void *sprite, f32 scale, s
     sp = func_global_asm_80714D08(sprite, scale, x, y, z, NULL, arg2, boneIndex, arg4);
     sp->sprite_index = current_sprite_id & 0xFFF;
     current_sprite_id++;
+#ifdef DK64_3DS
+    dk64_3ds_particle_mark(sp, FALSE);  // may reuse a hidden particle's address
+#endif
     return sp;
 }
 
@@ -460,13 +477,11 @@ RECOMP_PATCH Struct80717D84 *func_global_asm_80714C08(void *sprite, f32 scale, A
     sp = func_global_asm_80714D08(sprite, scale, x, y, z, actor, 0, boneIndex, arg4);
     sp->sprite_index = current_sprite_id & 0xFFF;
     current_sprite_id++;
+#ifdef DK64_3DS
+    dk64_3ds_particle_mark(sp, FALSE);  // may reuse a hidden particle's address
+#endif
     return sp;
 }
-
-#ifdef DK64_3DS
-s32 dk64_3ds_particle_thinned(void *def);
-void dk64_3ds_particle_mark(Struct80717D84 *sprite, s32 thinned);
-#endif
 
 RECOMP_PATCH Struct80717D84 *drawSpriteAtPosition(void* sprite, f32 scale, f32 x, f32 y, f32 z) {
     Struct80717D84 *sp;
@@ -779,6 +794,12 @@ RECOMP_PATCH Gfx *func_global_asm_80637B6C(Struct80635468_arg1 *arg0, Gfx *dl, f
         if (func_global_asm_80658E8C(arg0->unk0, arg0->unk4, arg0->unk8, 0, 0) != 0) {
             return dl;
         }
+#ifdef DK64_3DS
+        // @recomp 3DS: past the Level cut-off (level_cutoff_3ds.c).
+        if (dk64_3ds_object_past_cutoff(arg0->unk0, arg0->unk4, arg0->unk8)) {
+            return dl;
+        }
+#endif
     } else {
         sp1BE = -0x8000;
         sp1D0 = 1.0f;

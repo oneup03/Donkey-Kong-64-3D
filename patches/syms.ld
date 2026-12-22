@@ -93,3 +93,5 @@ recomp_stereo_set_aim_textures = 0x8F000190;
 recomp_stereo_set_scene_convergence = 0x8F000194;
 recomp_set_arcade_game = 0x8F000198;
 recomp_set_hud_leaves = 0x8F00019C;
+recomp_get_steady_logic = 0x8F0001A0;
+recomp_get_level_cutoff = 0x8F0001A4;

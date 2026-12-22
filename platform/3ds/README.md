@@ -175,6 +175,25 @@ same animations with a third to a half less geometry, and puts far actors
 on their low-detail models as the N64 did (the blue beaver's). An Old 3DS
 starts with Particles at Quarter and Models at Low.
 
+The Game page's **Level cut-off** row (Off, or 500 to 4000) stops drawing
+the level, characters and objects past that distance, fading them into the
+background before it: the smaller the number, the less there is to draw and
+the shorter the view. DK64's levels are small, so 1500 and up changes little.
+From 1000 down the view is plainly short: the sky shows where a far wall was,
+and big dark rooms such as the Llama Temple's go black at the back. It helps
+most in open areas (DK Isles, Angry Aztec) and big rooms, and hardly at all in
+Creepy Castle and Frantic Factory. Only the drawing is skipped. Cutscenes, boss
+fights and multiplayer keep the whole view. An Old 3DS starts at 1000, a New
+3DS at Off.
+
+The Game page's **Game logic** row says what happens when a frame takes
+longer to draw than the game allows for. At As drawn the game waits for it,
+as on the N64, and some of its timing drifts: leaps carry too far, and
+events can miss each other. At Steady 30 the game keeps its 30 steps a second
+and skips drawing some of them. An Old 3DS starts at Steady 30, a New 3DS at
+As drawn. It applies to single-player adventure mode, not to the arcade
+games, multiplayer or the intro story.
+
 The HUD on the touch screen costs a little to draw. Setting the Game page's
 **HUD** row to Top screen may run a little better, as the touch screen then
 has nothing to draw.
