@@ -75,6 +75,8 @@ extern s32 cur_model_transform_id_offset;
 extern u8 disable_sprite_interpolation;
 #ifdef DK64_3DS
 s32 dk64_3ds_sprite_hidden(Struct80717D84 *sprite);
+s32 dk64_3ds_list_left_out(void);
+s32 hud_3ds_camera_icon(void);
 #endif
 extern u8 cur_drawn_model_skip_interpolation;
 Gfx *set_model_matrix_group(Gfx * dl, void *geo_list, u8 skip_rotation, u8 *pushed);
@@ -100,8 +102,15 @@ RECOMP_PATCH Gfx * func_global_asm_80715E94(Struct80717D84* sprite, Gfx *dl, s16
         return dl;
     }
 #ifdef DK64_3DS
-    // @recomp 3DS: the thinned part of a particle burst (particles_3ds.c).
-    if (dk64_3ds_sprite_hidden(sprite)) {
+    // @recomp 3DS: the thinned part of a particle burst (particles_3ds.c), or
+    // the step's list left out (steady_logic_3ds.c).
+    if (dk64_3ds_sprite_hidden(sprite) || dk64_3ds_list_left_out()) {
+        return dl;
+    }
+    // Not updated since it was last drawn (held back, hud_3ds.c): the update
+    // is what goes back to the first of its lists, one a player, and past
+    // the last the pointers were never set.
+    if (sprite->unk21 >= sprite->unk20) {
         return dl;
     }
 #endif
@@ -479,7 +488,12 @@ RECOMP_PATCH void func_global_asm_806F9744(Struct806F9744_arg0 *arg0, s32 arg1, 
                                                 | (HUD_BOTTOM_IS_TOP_ROW(arg1) ? ALIGN_BOTTOM_SCREEN_TOP_ROW : 0);
 #endif
     temp_s0->unk2 = 0;
+#ifdef DK64_3DS
+    // @recomp 3DS: the instrument doesn't breathe on the touch screen (hud_3ds.c).
+    if (arg1 == 7 && !recomp_get_hud_on_bottom()) {
+#else
     if (arg1 == 7) {
+#endif
         temp_s0->unk4 = 1;
     } else {
         temp_s0->unk4 = 0;
@@ -634,8 +648,16 @@ RECOMP_PATCH Gfx *func_global_asm_807138CC(Gfx *dl) {
 
 //@recomp: Locked camera icon
 RECOMP_PATCH Gfx *func_global_asm_8068D8C8(Gfx *dl, s32 arg1) {
+    s32 turn = ((u32)object_timer >> 1) & 0xF;
 #ifdef DK64_3DS
-    gEX3DSBottomScreen(dl++, 0, 0);     // @recomp 3DS: part of the HUD (hud_3ds.c)
+    // @recomp 3DS: part of the HUD, still on the touch screen (hud_3ds.c).
+    if (hud_3ds_camera_icon()) {
+        return dl;
+    }
+    if (recomp_get_hud_on_bottom()) {
+        turn = 0;
+    }
+    gEX3DSBottomScreen(dl++, 0, 0);
 #endif
     gSPDisplayList(dl++, &D_1000118);
     gDPSetPrimColor(dl++, 0, 0, 0xFF, 0xFF, 0xFF, 0xA0);
@@ -646,7 +668,7 @@ RECOMP_PATCH Gfx *func_global_asm_8068D8C8(Gfx *dl, s32 arg1) {
     dl = displayImage_simple(dl,
         D_global_asm_80744490 - 50, D_global_asm_80744494 - 40,
         32, 32,
-        ((((u32)object_timer >> 1) & 0xF) + 0x8F),
+        (turn + 0x8F),
         G_IM_FMT_RGBA, 2,
         1.0f, 1.0f,
         0, 0);
@@ -3017,6 +3039,11 @@ extern void *D_global_asm_8076A080;
 extern Gfx **D_1000090;
 extern void set_sprite_interpolation_state(void);
 
+#ifdef DK64_3DS
+s32 dk64_3ds_leave_out_list(void);
+extern s16 D_global_asm_80748A84;   // the lights props gave off as they were drawn, for the next step
+#endif
+
 // @recomp: General gfx loop
 RECOMP_PATCH void func_global_asm_805FD088(Struct805FD088 *arg0, Gfx **arg1, Gfx **arg2) {
     Gfx *dl; // 114
@@ -3070,6 +3097,10 @@ RECOMP_PATCH void func_global_asm_805FD088(Struct805FD088 *arg0, Gfx **arg1, Gfx
         gDPSetCycleType(dl++, G_CYC_1CYCLE);
         gSPClearGeometryMode(dl++, G_ZBUFFER | G_SHADE | G_CULL_BOTH | G_FOG | G_LIGHTING | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_LOD | G_SHADING_SMOOTH | G_CLIPPING | 0x0040F9FA)
         gSPSetGeometryMode(dl++, G_SHADE | G_CULL_BACK | G_SHADING_SMOOTH);
+#ifdef DK64_3DS
+        // @recomp 3DS: from here on the world's drawing may be left out (steady_logic_3ds.c).
+        s16 prop_lights = dk64_3ds_leave_out_list() ? D_global_asm_80748A84 : -1;
+#endif
         dl = func_global_asm_8062BF24(dl, arg0);
         dl = func_global_asm_80701CA0(dl);
         if (cc_number_of_players == 1) {
@@ -3195,6 +3226,11 @@ RECOMP_PATCH void func_global_asm_805FD088(Struct805FD088 *arg0, Gfx **arg1, Gfx
         dl = func_global_asm_805FD030(dl);
         dl = func_global_asm_8068C20C(dl, 3);
         dl = func_global_asm_8062CA0C(dl, character_change_array->look_at_eye_x, character_change_array->look_at_eye_y, character_change_array->look_at_eye_z);
+#ifdef DK64_3DS
+        if (prop_lights != -1) {
+            D_global_asm_80748A84 = prop_lights;    // the props not drawn still light the next step
+        }
+#endif
         dl = func_global_asm_8068C20C(dl, 5);
         dl = func_global_asm_8068C20C(dl, 7);
         if (D_global_asm_807467E4) {

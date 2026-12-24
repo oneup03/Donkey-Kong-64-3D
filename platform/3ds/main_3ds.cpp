@@ -25,7 +25,7 @@ extern int g_dk64_camera_type, g_dk64_analog_cam_sensitivity, g_dk64_camera_inve
            g_dk64_swim_invert, g_dk64_gyro_aim, g_dk64_story_skip, g_dk64_lightning, g_dk64_draw_distance, g_dk64_particles,
            g_dk64_music_volume, g_dk64_sfx_volume, g_dk64_tag_anywhere,
            g_dk64_no_company_coins, g_dk64_autocomplete_bonuses, g_dk64_easier_beetle,
-           g_dk64_fixed_beaver_bother, g_dk64_slow_shoe, g_dk64_slow_dk_phase, g_dk64_infinite_items, g_dk64_chunk_cull_off, g_dk64_low_models, g_dk64_steady_logic, g_dk64_level_cutoff, g_dk64_language,
+           g_dk64_fixed_beaver_bother, g_dk64_slow_shoe, g_dk64_slow_dk_phase, g_dk64_infinite_items, g_dk64_chunk_cull_off, g_dk64_low_models, g_dk64_level_cutoff, g_dk64_language,
            g_dk64_in_adventure;
 
 // Tag Anywhere reads the N64 D-pad's left and right (tag backward and
@@ -64,7 +64,6 @@ const char* const kLightningNames[] = { "Off", "Reduced", "Vanilla" };
 const char* const kOffOnNames[] = { "Off", "On" };
 const char* const kParticleNames[] = { "Full", "Half", "Quarter" };
 const char* const kModelNames[] = { "Full", "Low" };
-const char* const kLogicNames[] = { "As drawn", "Steady 30" };
 const char* const kLanguageNames[] = { "English", "Francais", "Deutsch", "Espanol", "Portugues BR" };
 // The desktop's options, on the 3DS menu's pages (defaults as on the
 // desktop, except the camera, Better Free here, and gyro aim, on here).
@@ -92,10 +91,6 @@ MenuOption kOptions[] = {
     // Neither the level nor its objects drawn past it, a fade hiding the edge
     // (patches/level_cutoff_3ds.c; the Banjo ports' row).
     { "level_cutoff", "Level cut-off", 0, 4000, &g_dk64_level_cutoff, nullptr, nullptr, PageGame, 100, nullptr, "Off", false, 500 },
-    // Steady 30: the game's logic keeps its 30 steps a second when the drawing
-    // is slower, some of its frames not drawn (patches/steady_logic_3ds.c).
-    // As drawn: a step a frame drawn, as on the N64.
-    { "steady_logic", "Game logic", 0, 1, &g_dk64_steady_logic, kLogicNames, nullptr, PageGame },
     { "music_volume", "Music volume", 0, 100, &g_dk64_music_volume, nullptr, nullptr, PageGame, 5, "%" },
     { "sfx_volume", "SFX volume", 0, 100, &g_dk64_sfx_volume, nullptr, nullptr, PageGame, 5, "%" },
     // settings.ini only: the game's chunk cull against the frustum widened to the screen (patches_main.c) off, an A/B.
@@ -145,8 +140,6 @@ const MenuDefault kDefaults[] = {
     // and 700 10% (the heaviest quarter: 4, 10 and 17%); at 700 the Llama
     // Temple's first room is all but black.
     { "level_cutoff", 1000, MenuDefault::Old3dsOnly },
-    // The logic at 30 steps a second under 15-25 frames drawn (the Game logic row).
-    { "steady_logic", 1, MenuDefault::Old3dsOnly },
     // The Audio row's High priority on an Old 3DS too (the library's Old 3DS
     // default is Low, which never interrupts the game's code for the audio
     // thread): at the Old clock DK64's game thread holds its core at 85-100%
@@ -308,11 +301,10 @@ int main(int argc, char** argv) {
     // frontends force the near model everywhere, which the log showed as
     // every one of ~900 branches a window taken.
     desc.render.force_lod_branch = false;
-    // The camera's depth buffer written every other game frame on an Old
-    // 3DS: the fill of the 320x240 buffer costs the renderer's core several
-    // ms a frame there, and the camera's and the sun's tests read a depth a
-    // frame old meanwhile.
-    desc.render.depth_to_rdram_every_old3ds = 2;
+    // One pixel of the camera's depth buffer for each 8x8 block, all that the
+    // game reads (patches/depth_3ds.c): the fill of the whole 320x240 buffer
+    // cost an Old 3DS's renderer some 6 ms.
+    desc.render.depth_to_rdram_blocks = true;
     desc.render.aim_texture_hashes = dk64_aim_textures;
     desc.render.aim_texture_count = sizeof(dk64_aim_textures) / sizeof(dk64_aim_textures[0]);
     desc.render.aim_texture_shapes = dk64_aim_shapes;

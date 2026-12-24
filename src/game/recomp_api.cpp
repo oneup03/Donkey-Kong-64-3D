@@ -161,12 +161,6 @@ extern "C" void recomp_get_particle_divisor(uint8_t* rdram, recomp_context* ctx)
     _return<s32>(ctx, 1);
 }
 
-// The logic kept at 30 steps a second under a slower drawing rate is the
-// 3DS build's (patches/steady_logic_3ds.c).
-extern "C" void recomp_get_steady_logic(uint8_t* rdram, recomp_context* ctx) {
-    _return<s32>(ctx, 0);
-}
-
 // The 3DS build's Level cut-off row (patches/level_cutoff_3ds.c); the desktop
 // draws the whole level.
 extern "C" void recomp_get_level_cutoff(uint8_t* rdram, recomp_context* ctx) {
@@ -183,6 +177,10 @@ extern "C" void recomp_get_chunk_cull(uint8_t* rdram, recomp_context* ctx) {
 // The HUD on the touch screen is the 3DS build's (patches/hud_3ds.c); here
 // it stays where the game draws it.
 extern "C" void recomp_get_hud_on_bottom(uint8_t* rdram, recomp_context* ctx) {
+    _return<s32>(ctx, 0);
+}
+
+extern "C" void recomp_get_hud_draw_wanted(uint8_t* rdram, recomp_context* ctx) {
     _return<s32>(ctx, 0);
 }
 

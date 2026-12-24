@@ -758,8 +758,16 @@ typedef struct {
 void func_global_asm_80611730(void);
 extern Struct807F0A58 D_global_asm_807F0A58[];
 
+#ifdef DK64_3DS
+void dk64_3ds_finish_list(void);
+#endif
+
 RECOMP_PATCH void func_global_asm_8061138C(void *arg0) {
     while (D_global_asm_807F5A58 >= 0xA00) {
+#ifdef DK64_3DS
+        // The frees wait for the list being drawn (steady_logic_3ds.c).
+        dk64_3ds_finish_list();
+#endif
         recomp_printf("Exceeded defer budget: %d\n", D_global_asm_807F5A58);
         func_global_asm_80611730();
     }

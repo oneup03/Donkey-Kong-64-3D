@@ -106,6 +106,10 @@ RECOMP_PATCH Gfx *func_global_asm_805FE398(Gfx *dl) {
     return dl;
 }
 
+#ifdef DK64_3DS
+void dk64_3ds_keep_next_list(void);
+#endif
+
 RECOMP_PATCH void func_global_asm_8070A848(Struct8070A848 *arg0, Struct8070A848 *arg1) {
     s32 i;
     Struct8070A848 *src = arg1;
@@ -126,6 +130,9 @@ RECOMP_PATCH void func_global_asm_8070A848(Struct8070A848 *arg0, Struct8070A848 
     // }
     if ((is_cutscene_active == 6) || (D_global_asm_807F5D84 == 0)) {
         addActorToTextOverlayRenderArray(rdpStoreFB, gCurrentActorPointer, 0);
+#ifdef DK64_3DS
+        dk64_3ds_keep_next_list();      // (steady_logic_3ds.c)
+#endif
     }
 }
 

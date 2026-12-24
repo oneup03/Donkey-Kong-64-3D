@@ -46,7 +46,6 @@ int g_dk64_story_skip = 0;              // 0 off, 1 intro story only, 2 on
 int g_dk64_lightning = 0;               // 0 off (the owner's 3D build), 1 reduced, 2 vanilla
 int g_dk64_draw_distance = 0;           // percent: 0 = the game's own culling, 100 = ten times it
 int g_dk64_particles = 0;               // 0 full, 1 half, 2 quarter (an Old 3DS starts at quarter)
-int g_dk64_steady_logic = 0;            // the Game logic row: 1 Steady, the logic at 30 steps a second when the drawing is slower (an Old 3DS starts there)
 int g_dk64_level_cutoff = 0;            // the Level cut-off row: the game's units ahead of the camera, 0 off (an Old 3DS starts at 1000)
 int g_dk64_low_models = 0;              // the Models row: 1 Low, the Kongs' multiplayer models and the actors' far models
 int g_dk64_language = 0;                // the Language row: 0 English, 1 French, 2 German, 3 Spanish, 4 Brazilian Portuguese
@@ -149,6 +148,8 @@ extern "C" void recomp_get_draw_distance(uint8_t* rdram, recomp_context* ctx) { 
 extern "C" void recomp_get_low_models(uint8_t* rdram, recomp_context* ctx) { (void)rdram; _return(ctx, (int32_t)g_dk64_low_models); }
 // The Language row (patches/languages.c reads it once, at the game's init).
 extern "C" void recomp_get_language(uint8_t* rdram, recomp_context* ctx) { (void)rdram; _return(ctx, (int32_t)g_dk64_language); }
+// patches/hud_3ds.c: the touch screen's text, a pressed button or the picture behind changed, which takes a frame with the HUD's draws.
+extern "C" void recomp_get_hud_draw_wanted(uint8_t* rdram, recomp_context* ctx) { (void)rdram; _return<s32>(ctx, rt64_3ds::bottom_wants_draws() ? 1 : 0); }
 // The Game page's HUD row (patches/hud_3ds.c): 1 while the HUD is on the touch screen.
 extern "C" void recomp_get_hud_on_bottom(uint8_t* rdram, recomp_context* ctx) { (void)rdram; _return(ctx, (int32_t)(recomp3ds::hud_on_bottom() ? 1 : 0)); }
 // patches/particles_3ds.c: of a burst of particle sprites, one in this many is drawn (the Particles row).
@@ -157,9 +158,6 @@ extern "C" void recomp_get_particle_divisor(uint8_t* rdram, recomp_context* ctx)
     const int level = g_dk64_particles < 0 ? 0 : g_dk64_particles > 2 ? 2 : g_dk64_particles;
     _return<s32>(ctx, 1 << level);
 }
-
-// patches/steady_logic_3ds.c: the logic keeps its 30 steps a second when the drawing is slower (the Game logic row).
-extern "C" void recomp_get_steady_logic(uint8_t* rdram, recomp_context* ctx) { (void)rdram; _return<s32>(ctx, g_dk64_steady_logic); }
 
 // patches/level_cutoff_3ds.c: how far ahead of the camera the level and its objects are drawn (the Level cut-off row).
 extern "C" void recomp_get_level_cutoff(uint8_t* rdram, recomp_context* ctx) { (void)rdram; _return<s32>(ctx, g_dk64_level_cutoff); }

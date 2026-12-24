@@ -255,6 +255,93 @@ extern f32 recomp_filter_draw(f32 value, f32 ratio);
 extern f32 propDrawFilter(s32 prop_type);
 #ifdef DK64_3DS
 s32 dk64_3ds_object_past_cutoff(f32 x, f32 y, f32 z);
+f32 dk64_3ds_sized_distance(f32 own, f32 extended, f32 size);
+f32 dk64_3ds_prop_distance(f32 own, f32 extended, s32 type, s16 id, f32 scale);
+#endif
+
+static f32 prop_draw_distance(const Struct80636FFC *arg0) {
+    f32 distance = recomp_filter_draw(arg0->unkC0, propDrawFilter(arg0->unkB4));
+#ifdef DK64_3DS
+    // @recomp 3DS: no farther than where it is a few pixels across (small_props_3ds.c).
+    distance = dk64_3ds_prop_distance(arg0->unkC0, distance, arg0->unkB4, arg0->unkB6, arg0->unkC);
+#endif
+    return distance;
+}
+
+#ifdef DK64_3DS
+// What a prop does a step at a time as it is drawn, over steps whose lists
+// are left out (steady_logic_3ds.c).
+s32 dk64_3ds_list_left_out(void);
+s32 dk64_3ds_list_steps(void);
+extern u32 object_timer;
+extern s32 D_global_asm_80747D70;
+extern s32 D_global_asm_80747D74;
+void func_global_asm_80636B50(Gfx *arg0, Gfx *arg1, u8 arg2);
+
+typedef struct PropTexture {
+    u8 pad0[0x30];
+    u32 unk30;      // the step it last scrolled in
+    s16 unk34[2];   // how far
+    s16 unk38[2];   // its speed
+    u8 pad3C[0xD4 - 0x3C];
+    struct PropTexture *next;
+} PropTexture;
+
+// A scrolling texture: the steps before the list's own, which its drawing adds.
+static void scroll_for_steps_left_out(PropTexture *texture) {
+    s32 steps, axis, at;
+
+    for (; texture != NULL; texture = texture->next) {
+        if (texture->unk30 == object_timer) {
+            continue;
+        }
+        for (steps = dk64_3ds_list_steps(); steps > 1; steps--) {
+            for (axis = 0; axis < 2; axis++) {
+                at = texture->unk34[axis] + texture->unk38[axis];
+                texture->unk34[axis] = at >= 0x1000 ? 0 : at < 0 ? 0xFFF : at;
+            }
+        }
+    }
+}
+
+// A prop's fade in or out.
+RECOMP_PATCH void func_global_asm_8063E6B4(Prop_ScriptData *arg0) {
+    s32 by;
+
+    if (arg0->unk4 == object_timer) {
+        return;
+    }
+    arg0->unk4 = object_timer;
+    by = arg0->unk66 * dk64_3ds_list_steps();
+    if (arg0->unk64 < arg0->unk62) {
+        arg0->unk64 = MIN(arg0->unk64 + by, arg0->unk62);
+    } else {
+        arg0->unk64 = MAX(arg0->unk64 - by, arg0->unk62);
+    }
+}
+
+// Lets go of the textures of a prop not drawn in this step, a prop a step:
+// not in a step that draws none.
+RECOMP_PATCH void func_global_asm_80636C00(void) {
+    Prop *prop;
+    PropModel *model;
+    u8 last;
+
+    if (D_global_asm_80747D70 == 0 || dk64_3ds_list_left_out()) {
+        return;
+    }
+    if (++D_global_asm_80747D74 >= D_global_asm_80747D70) {
+        D_global_asm_80747D74 = 0;
+    }
+    prop = &D_global_asm_807F6000[D_global_asm_80747D74];
+    if ((prop->unk24->unk0 & 0x10) && (prop->unk8C & 0x20) && prop->unk24->unk8 != object_timer) {
+        prop->unk8C &= ~0x20;
+        last = --prop->unk24->unk3C == 0;
+        model = prop->model_pointer;
+        func_global_asm_80636B50((Gfx *)model->unkA0[0], (Gfx *)model->unkA0[2], last);
+        func_global_asm_80636B50((Gfx *)model->unkA0[2], (Gfx *)model->unkB0, last);
+    }
+}
 #endif
 
 // @recomp: Model 2 Matrix stuff
@@ -283,27 +370,36 @@ RECOMP_PATCH Gfx* func_global_asm_80636FFC(Struct80636FFC* arg0, Gfx* dl, s32 ar
     f32 var_f4;
     u8 pushed_matrix_group = FALSE;
 
+#ifdef DK64_3DS
+    if (dk64_3ds_list_left_out()) {
+        return dl;
+    }
+#endif
     if (arg5 != 0) {
         dX = SQ(character_change_array[cc_player_index].unk21C - arg0->unk0);
         dY = character_change_array[cc_player_index].unk220 - arg0->unk4;
         dZ = character_change_array[cc_player_index].unk224 - arg0->unk8;
         sp88 = _sqrtf(dX + SQ(dY) + SQ(dZ));
-        var_f2 = func_global_asm_8065D0FC(recomp_filter_draw(arg0->unkC0, propDrawFilter(arg0->unkB4)));
+        var_f2 = func_global_asm_8065D0FC(prop_draw_distance(arg0));
         if (arg0->unkC5 & 1) {
-            var_f2 = recomp_filter_draw(arg0->unkC0, propDrawFilter(arg0->unkB4));
+            var_f2 = prop_draw_distance(arg0);
         }
         if (var_f2 < sp88) {
             return dl;
         }
     }
     if (arg0->unkC3 != 0) {
-        func_global_asm_8065EB10(arg0->unkC3, arg0->unkB6, arg0->unk0, arg0->unk4, arg0->unk8, recomp_filter_draw(arg0->unkC0, propDrawFilter(arg0->unkB4)), sp88 / var_f2, (s32) arg6);
+        func_global_asm_8065EB10(arg0->unkC3, arg0->unkB6, arg0->unk0, arg0->unk4, arg0->unk8, prop_draw_distance(arg0), sp88 / var_f2, (s32) arg6);
     }
     if ((arg0->unkB4 == 0) || (arg0->unkB4 == 0x241)) {
         return dl;
     }
     if ((arg0->unkB4 == 0x74) || (arg0->unkB4 == 0x288) || (arg0->unkB4 == 0x290)) {
+#ifdef DK64_3DS
+        arg0->unk14 = (f32) ((f64) arg0->unk14 + 10.0 * dk64_3ds_list_steps());
+#else
         arg0->unk14 = (f32) ((f64) arg0->unk14 + 10.0);
+#endif
     }
     guScaleF(spF8, arg0->unkC, arg0->unkC, arg0->unkC);
     if (arg0->unk10 != 0.0) {
@@ -338,6 +434,9 @@ RECOMP_PATCH Gfx* func_global_asm_80636FFC(Struct80636FFC* arg0, Gfx* dl, s32 ar
     gSPMatrix(dl++, osVirtualToPhysical(&arg0->unk20[D_global_asm_807444FC]), G_MTX_PUSH | G_MTX_MUL | G_MTX_MODELVIEW);
     if (arg0->unkB8 != 0) {
         var_v0 = D_global_asm_807444FC;
+#ifdef DK64_3DS
+        scroll_for_steps_left_out((PropTexture *)arg0->unkB8);
+#endif
         func_global_asm_80639968(arg0);
     } else {
         var_v0 = 0;
@@ -366,7 +465,7 @@ RECOMP_PATCH Gfx* func_global_asm_80636FFC(Struct80636FFC* arg0, Gfx* dl, s32 ar
             func_global_asm_8063E6B4(temp_a0_4);
             sp92 = D_global_asm_807F6000[temp_v0_3].unk7C->unk64;
         } else {
-            func_global_asm_8065CE4C(arg0->unk0, arg0->unk4, arg0->unk8, recomp_filter_draw(arg0->unkC0, propDrawFilter(arg0->unkB4)), (s16) (s32) arg0->unkB4, &sp92);
+            func_global_asm_8065CE4C(arg0->unk0, arg0->unk4, arg0->unk8, prop_draw_distance(arg0), (s16) (s32) arg0->unkB4, &sp92);
             if (arg0->unkB6 != -1) {
                 if ((D_global_asm_807F6000[temp_v0_3].unk7C != NULL) && (D_global_asm_80750AB4 == 1)) {
                     D_global_asm_807F6000[temp_v0_3].unk7C->unk62 = sp92;
@@ -745,6 +844,15 @@ extern s32 D_global_asm_807F5FD8;
 extern u8 D_global_asm_807F6009;
 extern s32 D_global_asm_807F600C;
 
+static f32 sprite_draw_distance(const Struct80635468_arg1 *arg0) {
+    f32 distance = recomp_filter_draw(arg0->unk58, 1.0f);
+#ifdef DK64_3DS
+    // @recomp 3DS: as for the models (small_props_3ds.c).
+    distance = dk64_3ds_sized_distance(arg0->unk58, distance, 2.0f * arg0->unk48 * arg0->unkC);
+#endif
+    return distance;
+}
+
 RECOMP_PATCH Gfx *func_global_asm_80637B6C(Struct80635468_arg1 *arg0, Gfx *dl, f32 arg2, f32 arg3, f32 arg4, u8 arg5, s16 arg6) {
     f32 sp238[4][4];
     f32 sp1F8[4][4];
@@ -778,17 +886,22 @@ RECOMP_PATCH Gfx *func_global_asm_80637B6C(Struct80635468_arg1 *arg0, Gfx *dl, f
 
     sp1B4 = 0;
     sp1AF = 0;
+#ifdef DK64_3DS
+    if (dk64_3ds_list_left_out()) {
+        return dl;
+    }
+#endif
     if (arg5 != 0) {
         sp1D0 = _sqrtf(SQ(arg2 - arg0->unk0) + SQ(arg3 - arg0->unk4) + SQ(arg4 - arg0->unk8));
         // get max distance
-        sp1BE = func_global_asm_8065D0FC(recomp_filter_draw(arg0->unk58, 1.0f));
+        sp1BE = func_global_asm_8065D0FC(sprite_draw_distance(arg0));
         if (sp1BE < sp1D0) {
             // cull if too far away
             return dl;
         }
     }
     if (arg0->unk5B != 0) {
-        func_global_asm_8065EB10(arg0->unk5B, arg0->unk4C, arg0->unk0, arg0->unk4, arg0->unk8, recomp_filter_draw(arg0->unk58, 1.0f), sp1D0 / sp1BE, arg6);
+        func_global_asm_8065EB10(arg0->unk5B, arg0->unk4C, arg0->unk0, arg0->unk4, arg0->unk8, sprite_draw_distance(arg0), sp1D0 / sp1BE, arg6);
     }
     if (arg5) {
         if (func_global_asm_80658E8C(arg0->unk0, arg0->unk4, arg0->unk8, 0, 0) != 0) {

@@ -49,7 +49,7 @@ RECOMP_PATCH void func_dk64_boot_80000450(s32 devAddr, s32 arg1, void* dramAddr)
 
 
 #ifdef DK64_3DS
-s32 dk64_3ds_list_in_flight(void);
+s32 dk64_3ds_hold_frees(void);
 s32 dk64_3ds_steady_step(void);
 #endif
 
@@ -66,7 +66,7 @@ RECOMP_PATCH void func_global_asm_80611730(void) {
 
 #ifdef DK64_3DS
     // The list being drawn may point at these (steady_logic_3ds.c).
-    if (dk64_3ds_list_in_flight()) {
+    if (dk64_3ds_hold_frees()) {
         return;
     }
 #endif
@@ -666,6 +666,107 @@ Gfx *determineChunkFix(Gfx *dl, Chunk *ch) {
     return dl;
 }
 
+#ifdef DK64_3DS
+s32 dk64_3ds_list_left_out(void);
+
+// The step's list is left out (steady_logic_3ds.c): the sections' objects
+// alone, for what an actor in view does as it is drawn.
+static Gfx *sections_left_out(Gfx *dl, f32 x, f32 y, f32 z, s32 flags, u8 far_view) {
+    Chunk *section;
+    s32 i, front;
+
+    for (front = 0; front < 2; front++) {
+        for (i = D_global_asm_807F6C80 - 1; i >= 0; i--) {
+            section = &chunk_array_pointer[D_global_asm_807F6C58[i]];
+            if (section->loaded == 1) {
+                dl = determineChunkFix(dl, section);
+                dl = func_global_asm_80630B70(dl, front ? (far_view ? section->unk20 : section->unk1C) : (far_view ? section->unk18 : section->unk14),
+                                              x, y, z, flags, D_global_asm_807F6C58[i], far_view);
+            }
+        }
+    }
+    func_global_asm_80658E58(
+        character_change_array[cc_player_index].unk270[0],
+        character_change_array[cc_player_index].unk270[1],
+        character_change_array[cc_player_index].unk270[2],
+        character_change_array[cc_player_index].unk270[3]);
+    return func_global_asm_80630B70(dl, D_global_asm_807F5FFC, x, y, z, flags, -1, 0U);
+}
+
+s16 func_global_asm_806531B8(f32 x, f32 y, f32 z, s16 section);
+void func_global_asm_80663C60(f32 *far, s16 section);
+void func_global_asm_806521F8(void);
+void func_global_asm_80653A70(s16 section);
+void func_global_asm_806547A8(f32 x, f32 y, f32 z);
+void func_global_asm_80656F14(s16, s32, s32, s32, s32, s32, f32, f32, f32);
+void func_global_asm_80654380(f32 x, f32 y, f32 z);
+void func_global_asm_8065F678(f32 x, f32 y, f32 z, u8 player);
+void func_global_asm_8066308C(f32 x, f32 y, f32 z);
+void func_global_asm_80655410(f32 x, f32 y, f32 z);
+s32 func_global_asm_8065E81C(s32 arg0, s16 arg1);
+void _free(void *ptr);
+extern u8 D_global_asm_807444FC;
+extern s32 D_global_asm_807F6C28;
+extern u8 D_global_asm_807F70AB;
+extern u8 D_global_asm_807F713A;
+extern s16 D_global_asm_807F7138;
+
+// What the camera sees of the level: the sections, found through the portals
+// between them, then what only their drawing needs: the parts of each in view,
+// the water's surface, the lamps' glows, the light on the vertices. Those take
+// two thirds of this function's time, itself two thirds of the world's list,
+// and are left out with it (steady_logic_3ds.c). The game's logic reads the
+// sections alone.
+RECOMP_PATCH void func_global_asm_80653B80(f32 x, f32 y, f32 z) {
+    CharacterChange *cc = &character_change_array[cc_player_index];
+
+    cc->chunk = func_global_asm_806531B8(x, y, z, cc->chunk);
+    if (D_global_asm_807F70AB != 0) {
+        cc->chunk = cc->playerPointer->unk12C;
+    }
+    func_global_asm_80663C60(&cc->far, cc->chunk);
+    D_global_asm_807F7138 = cc->far;
+    func_global_asm_8062A944(D_global_asm_807F5FB4, D_global_asm_807F5FB0, D_global_asm_807F7138);
+    func_global_asm_8062AC68(&cc->unk8[D_global_asm_807444FC]);
+    func_global_asm_8062AD28(x, y, z, &D_global_asm_807F5E68, (f32 *)D_global_asm_807F5E20);
+    func_global_asm_806521F8();
+    func_global_asm_80653A70(cc->chunk);
+    func_global_asm_806547A8(x, y, z);
+    D_global_asm_807F6C80 = 0;
+    D_global_asm_807F6C08 = 0;
+    func_global_asm_80656F14(cc->chunk, 0, cc->unk270[0], cc->unk270[1], cc->unk270[2], cc->unk270[3], x, y, z);
+    if (dk64_3ds_list_left_out()) {
+        return;
+    }
+    func_global_asm_80654380(x, y, z);
+    func_global_asm_8065F678(x, y, z, cc_player_index);
+    func_global_asm_8066308C(x, y, z);
+    func_global_asm_80655410(x, y, z);
+}
+
+// Frees the lit vertices of the sections whose light the step's list didn't
+// need (func_global_asm_80655410 marks the others): not where there is no list.
+RECOMP_PATCH void func_global_asm_80655AD0(void) {
+    s32 i;
+
+    if (dk64_3ds_list_left_out()) {
+        return;
+    }
+    if (D_global_asm_807F713A) {
+        func_global_asm_8065E81C(0, 0x190);
+    }
+    for (i = 0; i < D_global_asm_807F6C28; i++) {
+        u8 *section = (u8 *)&chunk_array_pointer[i];
+        void **vertices = &((void **)(section + 0x60))[D_global_asm_807444FC];
+
+        if (section[3] != 0 && section[5] != 2 && section[4] == 0 && *vertices != NULL) {
+            _free(*vertices);
+            *vertices = NULL;
+        }
+    }
+}
+#endif
+
 // @recomp: Chunk bounds fix
 RECOMP_PATCH Gfx *func_global_asm_80655DD0(Gfx * dl, Struct80655DD0_arg1 * arg1, f32 arg2, f32 arg3, f32 arg4, s32 arg5) {
     s32 i;
@@ -675,6 +776,11 @@ RECOMP_PATCH Gfx *func_global_asm_80655DD0(Gfx * dl, Struct80655DD0_arg1 * arg1,
 
     var_s6 = 0;
     sp60 = D_global_asm_807F5FEC && character_change_array[cc_player_index].fov_y == 45.0;
+#ifdef DK64_3DS
+    if (dk64_3ds_list_left_out()) {
+        return sections_left_out(dl, arg2, arg3, arg4, arg5, sp60);
+    }
+#endif
     gDPPipeSync(dl++);
 #ifdef DK64_3DS
     // @recomp 3DS: the Level cut-off's fade (level_cutoff_3ds.c).

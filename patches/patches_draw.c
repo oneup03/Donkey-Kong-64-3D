@@ -200,7 +200,9 @@ extern u8 cc_number_of_players;
 extern u8  D_global_asm_807444FC;
 #ifdef DK64_3DS
 s32 dk64_3ds_object_past_cutoff(f32 x, f32 y, f32 z);
+s32 dk64_3ds_list_left_out(void);
 #endif
+
 RECOMP_PATCH Gfx* func_global_asm_80630DCC(s32 arg0, Actor* arg1, Gfx* dl, s32 arg3) {
     f32 temp_f0_2;
     f32 temp_f0_3;
@@ -260,6 +262,11 @@ RECOMP_PATCH Gfx* func_global_asm_80630DCC(s32 arg0, Actor* arg1, Gfx* dl, s32 a
     if ((arg1->object_properties_bitfield & 0x200) == 0) {
         func_global_asm_80614A64(arg1);
     }
+#ifdef DK64_3DS
+    if (dk64_3ds_list_left_out()) {
+        return dl;      // (steady_logic_3ds.c)
+    }
+#endif
     gDPPipeSync(dl++);
     gSPSetGeometryMode(dl++, G_ZBUFFER | G_SHADING_SMOOTH);
     gSPClearGeometryMode(dl++, G_CULL_BOTH | G_FOG);

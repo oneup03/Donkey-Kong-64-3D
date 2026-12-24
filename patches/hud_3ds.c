@@ -28,6 +28,13 @@
 // moves left by HUD_BOTTOM_RIGHT_SHIFT, beside the left one, and the melons
 // to the top right, which leaves the right of the screen under them to the
 // touch buttons (GameDesc::touch_area_hud, main_3ds.cpp).
+//
+// It is a still picture: nothing there moves by itself (the icons stay on
+// one image, hud_still_image, and the melons don't sway). In the steps where
+// nothing it shows changed, the game doesn't update or draw it and the list
+// doesn't have it (gEX3DSBottomUnchanged: the screen keeps its image). Drawn every step it
+// took a quarter of the game's time in DK Isles and an eighth of the
+// drawing's, 34 draws of 184 (Azahar, as an Old 3DS).
 #ifdef DK64_3DS
 #include "common_structs.h"
 #include "patches_ui.h"
@@ -37,6 +44,7 @@
 
 DECLARE_FUNC(s32, recomp_get_hud_on_bottom);
 DECLARE_FUNC(void, recomp_set_hud_leaves, void *tiles);
+DECLARE_FUNC(s32, recomp_get_hud_draw_wanted);
 
 extern void func_global_asm_806F8BC4(s32 HUDItemIndex, u8 arg1, s32 arg2);
 extern void func_global_asm_806F9518(s32 HUDItemIndex);
@@ -170,6 +178,172 @@ static void hud_keep_up(s32 HUDItemIndex) {
     }
 }
 
+// Whether the player's melons are up there.
+static s32 hud_melons_up(CharacterChange *cc) {
+    return !(cc->unk2DC.unk6 & 0x20) && D_global_asm_80744504 == 0
+        && (func_global_asm_805FCA64() || (cc->unk2DC.unk6 & 0x80));
+}
+
+// ---- The still picture.
+
+#define HUD_LISTS_DRAWN 3       // lists with the HUD handed over after a change
+#define HUD_STILL_STEPS 60      // then one more this often, for what hud_look leaves out
+#define PLAYER_HEALTH 0x2FB     // PlayerProgress's
+#define PLAYER_MELONS 0x2FC
+
+static u8 hud_still = FALSE;            // this step's list leaves the touch screen as it is
+static u8 hud_in_list = FALSE;          // the last step's list has the HUD
+static u8 hud_pass_ran = FALSE;         // the last step got to the HUD
+static u8 hud_camera_icon = FALSE;      // the last step had the locked-camera icon
+static u8 hud_lists_due = HUD_LISTS_DRAWN;
+static u8 hud_still_steps = 0;
+static u32 hud_last_look = 0;
+
+static u32 hud_mix(u32 look, u32 value) {
+    return (look ^ value) * 0x01000193;
+}
+
+// What the HUD shows, as one number. *moving: a counter on its way in or out.
+static u32 hud_look(s32 *moving) {
+    s32 HUDItemIndex;
+    s32 character = func_global_asm_806C8DE0(0);
+    u8 *kong = D_global_asm_807FC950 + character * CHARACTER_PROGRESS_SIZE;
+    CharacterChange *cc = &character_change_array[0];
+    u32 look = hud_mix(current_map, character | (kong[KONG_WEAPON] << 8) | (kong[KONG_INSTRUMENT] << 16) | (hud_camera_icon << 24));
+
+    look = hud_mix(look, D_global_asm_807FC950[PLAYER_HEALTH] | (D_global_asm_807FC950[PLAYER_MELONS] << 8) | (hud_melons_up(cc) << 16));
+    *moving = FALSE;
+    for (HUDItemIndex = 0; HUDItemIndex < 0xF; HUDItemIndex++) {
+        HUDDisplay *item = &D_global_asm_80754280->hud_item[HUDItemIndex];
+        if (item->hud_state == 1 || item->hud_state == 3) {
+            *moving = TRUE;
+        }
+        if (item->hud_state != 0 || HUDItemIndex <= HUD_GOLDEN_BANANAS) {
+            look = hud_mix(look, (hud_count(HUDItemIndex) << 16) | item->hud_count);
+            look = hud_mix(look, item->hud_state | (item->unk_2c << 8) | (item->unk_2d << 16));
+        }
+    }
+    return look;
+}
+
+// The game's sprites, linked through unk39C.
+extern Struct80717D84 *D_global_asm_807FDB04;
+
+// Which of its images a HUD icon stays on: the first, but for those that
+// begin edge on, or with their back.
+static s16 hud_still_image(Struct80717D84 *sprite) {
+    switch (((SpriteData *)sprite->unk330->unk0)->id) {
+        case 0x39: // the coins, a kong each
+        case 0x3A:
+        case 0x3B:
+        case 0x3C:
+        case 0x3D:
+        case 0x44: // the fairy's ring
+        case 0x51: // the Banana Medal
+            return 4;
+        case 0x3F: // the film
+            return 8;
+    }
+    return 0;
+}
+
+// What the HUD's draws load from the ROM, packed, and the game frees two or
+// three steps after its last use: kept through the still steps. Without this
+// every list with the HUD unpacked it all again, 4-9 ms of the game's core in
+// the emulator (as an Old 3DS), a pause at each melon taken.
+typedef struct {
+    void *image;
+    u16 index;
+    u8 steps_left;
+    u8 pad;
+} HudImage;
+extern HudImage D_global_asm_807FC690[0x20];    // displayImage's (func_global_asm_8068C12C)
+extern u8 *D_global_asm_807FD7F4;               // the lettering's steps left, a sheet each (func_global_asm_806FBB9C)
+
+#define MELON_IMAGE_FIRST 0x5A  // a quarter of a melon to a whole one
+#define MELON_IMAGE_LAST 0x5D
+#define NUMBER_SHEET_FIRST 15   // the counters' numbers
+#define NUMBER_SHEET_LAST 16
+
+static void hud_hold_images(void) {
+    s32 i;
+
+    for (i = 0; i < 0x20; i++) {
+        HudImage *image = &D_global_asm_807FC690[i];
+        if (image->steps_left != 0 && image->index >= MELON_IMAGE_FIRST && image->index <= MELON_IMAGE_LAST) {
+            image->steps_left = 2;
+        }
+    }
+    for (i = NUMBER_SHEET_FIRST; i <= NUMBER_SHEET_LAST; i++) {
+        if (D_global_asm_807FD7F4[i] != 0) {
+            D_global_asm_807FD7F4[i] = 3;
+        }
+    }
+}
+
+// The HUD's own sprites, before the step updates them all
+// (func_global_asm_80715270): on one image, and in a still step held back,
+// which skips their update. Their places in the draw queue last until it is
+// next cleaned: func_global_asm_80715E94 (patches_ui.c) leaves out the draw
+// that still comes.
+static void hud_hold_sprites(void) {
+    Struct80717D84 *sprite;
+
+    for (sprite = D_global_asm_807FDB04; sprite != NULL; sprite = sprite->unk39C) {
+        if (!(sprite->unk36F & ALIGN_BOTTOM_SCREEN)) {
+            continue;
+        }
+        sprite->unk34E = hud_still_image(sprite);
+        sprite->unk351 = 0;
+        if (hud_still && sprite->unk368 == 0) {
+            sprite->unk368 = 1;     // the steps it waits, counted down there
+            // Its images' last use: the game frees them 10 steps after.
+            ((u32 *)sprite->unk330)[0x18 / 4] = object_timer;
+        }
+    }
+}
+
+// As a step starts (steady_logic_3ds.c, where the list of the last one is
+// handed over, or was left out): whether the step's own list has the HUD.
+void hud_3ds_next_list(s32 handed_over) {
+    u32 look;
+    s32 moving;
+
+    if (!recomp_get_hud_on_bottom() || cc_number_of_players >= 2 || !hud_game_shows() || D_global_asm_80754280 == NULL
+    || character_change_array == NULL) {
+        hud_still = FALSE;
+        hud_in_list = FALSE;
+        hud_lists_due = HUD_LISTS_DRAWN;
+        return;
+    }
+    if (handed_over && hud_in_list && hud_lists_due > 0) {
+        hud_lists_due--;
+    }
+    look = hud_look(&moving);
+    if (look != hud_last_look || moving || !hud_pass_ran) {
+        hud_last_look = look;
+        hud_lists_due = HUD_LISTS_DRAWN;
+    } else if (hud_lists_due == 0 && (hud_still_steps >= HUD_STILL_STEPS || recomp_get_hud_draw_wanted())) {
+        hud_lists_due = 1;
+    }
+    hud_still = hud_lists_due == 0;
+    hud_still_steps = hud_still ? hud_still_steps + 1 : 0;
+    hud_in_list = !hud_still;
+    hud_pass_ran = FALSE;
+    hud_camera_icon = FALSE;
+    hud_hold_sprites();
+    if (hud_still) {
+        hud_hold_images();
+    }
+}
+
+// The locked-camera icon (func_global_asm_8068D8C8) is up this step.
+// Whether it is left out, as the rest.
+s32 hud_3ds_camera_icon(void) {
+    hud_camera_icon = TRUE;
+    return hud_still;
+}
+
 // @recomp 3DS: the counters' numbers (and the items' state), marked for the touch screen.
 RECOMP_PATCH Gfx *func_global_asm_806FAB20(Gfx *dl) {
     s32 HUDItemIndex;
@@ -200,6 +374,11 @@ RECOMP_PATCH Gfx *func_global_asm_806FAB20(Gfx *dl) {
     }
     gDPPipeSync(dl++);
     gSPMatrix(dl++, &D_2000180, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+    hud_pass_ran = TRUE;
+    if (hud_still) {
+        gEX3DSBottomUnchanged(dl++);
+        return dl;
+    }
 
     for (HUDItemIndex = 0; HUDItemIndex < 0xF; HUDItemIndex++) {
         HUDDisplay *item = &D_global_asm_80754280->hud_item[HUDItemIndex];
@@ -228,13 +407,6 @@ RECOMP_PATCH Gfx *func_global_asm_806FAB20(Gfx *dl) {
     return dl;
 }
 
-// The game's sprites, a list linked through each sprite's 0x39C (the
-// decomp's Struct807FDB04::next).
-typedef struct HudSpriteLink {
-    u8 unk0[0x39C];
-    struct HudSpriteLink *next;
-} HudSpriteLink;
-extern HudSpriteLink *D_global_asm_807FDB04;
 extern void func_global_asm_806F95C8(void);
 
 // @recomp 3DS: every sprite freed (Dogadon's fights, between phases), the
@@ -245,14 +417,14 @@ extern void func_global_asm_806F95C8(void);
 // The N64 rarely has a counter up then; the touch screen always has. They
 // come back the next frame (func_global_asm_806FAB20).
 RECOMP_PATCH void func_global_asm_807158C0(void) {
-    HudSpriteLink *sprite;
-    HudSpriteLink *next;
+    Struct80717D84 *sprite;
+    Struct80717D84 *next;
 
     func_global_asm_806F95C8();
     sprite = D_global_asm_807FDB04;
     while (sprite != NULL) {
-        next = sprite->next;
-        func_global_asm_80715908((Struct80717D84 *)sprite);
+        next = sprite->unk39C;
+        func_global_asm_80715908(sprite);
         sprite = next;
     }
 }
@@ -290,14 +462,17 @@ RECOMP_PATCH Gfx *func_global_asm_80709344(Gfx *dl) {
                 dl = func_global_asm_80708DA4(dl, i, cc);
             }
         }
-        if (always && !(cc->unk2DC.unk6 & 0x20) && (D_global_asm_80744504 == 0)
-        && (func_global_asm_805FCA64() || (cc->unk2DC.unk6 & 0x80))) {
-            // unk2DC.unk4: how far in the melons are (0..65535).
+        if (always && !hud_still && hud_melons_up(cc)) {
+            // unk2DC.unk4: how far in the melons are (0..65535). They sway
+            // by the object timer.
             u16 shown = cc->unk2DC.unk4;
+            u32 timer = object_timer;
             u8 *player = D_global_asm_807FC950 + i * PLAYER_PROGRESS_SIZE;
             cc->unk2DC.unk4 = 0xFFFF;
+            object_timer = 0;
             dl = func_global_asm_807085D0(dl, player, player + func_global_asm_806C8DE0(i) * CHARACTER_PROGRESS_SIZE, cc);
             cc->unk2DC.unk4 = shown;
+            object_timer = timer;
         }
     }
     if (single) {

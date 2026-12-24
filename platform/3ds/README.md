@@ -92,7 +92,9 @@ while the kong has its gun, oranges, crystals and film while you have any,
 the instrument's while the kong has it, any other counter once the game
 has shown it, and the health melons. The counters fill the left two
 thirds in two columns, the melons sit at the top right, and the touch
-buttons under them.
+buttons under them. It is a still picture there, redrawn when a number or
+an icon changes: the icons don't spin and the melons don't sway, which
+leaves more time for the scene.
 The minigame timer stays on the top screen.
 
 The Game page's Performance monitor setting (off by default) shows the
@@ -175,6 +177,12 @@ same animations with a third to a half less geometry, and puts far actors
 on their low-detail models as the N64 did (the blue beaver's). An Old 3DS
 starts with Particles at Quarter and Models at Low.
 
+The Game page's **Draw distance** row (Vanilla, or 10% to 100%) draws objects
+and characters farther away than the N64 did, up to 5000 units at 100%. An
+object is left out where it would be less than 12 pixels across, but never
+nearer than on the N64. Vanilla is the fastest, and the default on both
+consoles.
+
 The Game page's **Level cut-off** row (Off, or 500 to 4000) stops drawing
 the level, characters and objects past that distance, fading them into the
 background before it: the smaller the number, the less there is to draw and
@@ -186,17 +194,16 @@ Creepy Castle and Frantic Factory. Only the drawing is skipped. Cutscenes, boss
 fights and multiplayer keep the whole view. An Old 3DS starts at 1000, a New
 3DS at Off.
 
-The Game page's **Game logic** row says what happens when a frame takes
-longer to draw than the game allows for. At As drawn the game waits for it,
-as on the N64, and some of its timing drifts: leaps carry too far, and
-events can miss each other. At Steady 30 the game keeps its 30 steps a second
-and skips drawing some of them. An Old 3DS starts at Steady 30, a New 3DS at
-As drawn. It applies to single-player adventure mode, not to the arcade
-games, multiplayer or the intro story.
+The game runs at its own 30 steps a second even when a frame takes longer
+to draw than that allows: it skips drawing some of them. On the N64 the game
+waited for each frame instead, and at a low frame rate some of its timing
+drifted: leaps carried too far, and events could miss each other. This
+applies to single-player adventure mode, not to the arcade games, multiplayer
+or the intro story.
 
-The HUD on the touch screen costs a little to draw. Setting the Game page's
-**HUD** row to Top screen may run a little better, as the touch screen then
-has nothing to draw.
+The HUD on the touch screen costs next to nothing while nothing on it
+changes, so there is little to gain from the Game page's **HUD** row's Top
+screen.
 
 ## Built-in mods
 

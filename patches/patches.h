@@ -28,6 +28,7 @@
 #define osWritebackDCache osWritebackDCache_recomp
 #define osInvalICache osInvalICache_recomp
 #define osGetTime osGetTime_recomp
+#define osGetCount osGetCount_recomp
 #define osPiGetStatus osPiGetStatus_recomp
 #define osInvalDCache osInvalDCache_recomp
 

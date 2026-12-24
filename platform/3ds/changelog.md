@@ -1,16 +1,22 @@
 # Changelog
 
-## Unreleased
+## December 23, 2026
 
 ### New
 
-- Game logic on the Game page. Steady 30 keeps the game at its own 30 steps a second when drawing is slower, by skipping the drawing of some frames. It is meant to keep jumps, such as leaps between vines, at their proper length on an Old 3DS, which starts with it on.
+- Frame skip. When a scene takes too long to draw, the game skips drawing some frames and keeps its own speed. It works on both the Old and the New 3DS, in the single-player adventure.
 - Level cut-off on the Game page: scenery, characters and objects past the distance you pick aren't drawn, fading out first, for more speed in open areas and big rooms. It's at 1000 by default on an Old 3DS or 2DS, and Off on a New 3DS.
+- The HUD on the touch screen is now a still picture, redrawn when a number or an icon changes. The icons no longer spin and the melons no longer sway there, which leaves more time for the game itself.
+- A raised Draw distance costs less: objects too small to make out in the distance are no longer drawn. At 100% on a New 3DS, the heaviest scenes average 54 fps instead of 44.
 
 ### Fixed
 
+- The game's logic falling out of step below 30 fps. It now keeps its own 30 steps a second, so leaps between vines keep their proper length and timed events no longer miss each other.
 - The boss key never appearing after beating Dogadon in Angry Aztec when the game ran below 30 fps.
 - Items dropped by enemies, such as melons, sometimes being invisible with Particles at Half or Quarter.
+- The sound's reverb staying off after the console had been in sleep mode.
+- Some objects flickering between two positions after they stopped moving, as they could on the N64.
+- The touch screen not saying when a debug capture is being saved, and when it's done, on an Old 3DS.
 
 ## December 12, 2026
 
